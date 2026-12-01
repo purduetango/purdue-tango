@@ -1,10 +1,7 @@
 name: Deploy site
 on:
   push: { branches: [main] }
-  # Bot commits made with GITHUB_TOKEN don't fire push events, so also redeploy after each
-  # email run (which refreshes data/events.js from BoilerLink).
-  workflow_run: { workflows: ["Tango email"], types: [completed] }
-  workflow_dispatch:
+  workflow_dispatch:   # also started by the email workflow, since its bot commits don't fire push
 permissions: { contents: read, pages: write, id-token: write }
 concurrency: { group: pages, cancel-in-progress: true }
 jobs:

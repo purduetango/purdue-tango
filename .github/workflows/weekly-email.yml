@@ -12,6 +12,7 @@ on:
         default: ""
 permissions:
   contents: write
+  actions: write   # to start the site deploy below
 concurrency: { group: tango-email, cancel-in-progress: false }  # runs queue, so the sent.json guard sees earlier sends
 jobs:
   send:
@@ -40,5 +41,9 @@ jobs:
         run: |
           git add data/sent.json 2>/dev/null || true
           git diff --cached --quiet || (git commit -m "Record sent emails" && git push)
+      - name: Redeploy site with refreshed events
+        if: always()
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: gh workflow run pages.yml --ref main -R "${{ github.repository }}"
       - uses: actions/upload-artifact@v4
         with: { name: email-previews, path: out/ }
