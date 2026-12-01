@@ -10,7 +10,7 @@ Free site on GitHub Pages plus a weekly email via GitHub Actions.
 5. **Authorize that Gmail address as a poster on tangoannouncements@lists.purdue.edu**, or posts are held or rejected by the list.
 6. Actions > "Tango email" > Run workflow with dry_run=1 and download the `email-previews` artifact. Then try dry_run=0.
 
-The workflow runs every morning at 9 AM Eastern (8 AM after Nov 1, clocks change) and emails the list on the day of each event. Edit `cron` in `weekly-email.yml` to change it. A manual run takes an optional `to` address for test sends.
+The workflow runs every morning at 9 AM Eastern (8 AM after Nov 1, clocks change) and emails the list on the day of each event. Edit `cron` in `weekly-email.yml` to change it. A manual run takes an optional `to` address for test sends. Each email sent to the list is recorded in `data/sent.json`, so a manual run and a late scheduled run on the same day don't send it twice (test sends to other addresses aren't recorded). The site redeploys after every email run, so the refreshed events go live.
 
 ## Content
 - Events: `data/events.js`. Entries marked `"sample": true` are never emailed. Delete them.

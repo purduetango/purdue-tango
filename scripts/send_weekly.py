@@ -13,6 +13,9 @@ Env:
   DAYS            digest look-ahead window, default 7
   TODAY           pretend today is this date (YYYY-MM-DD), for previews
   ALLOW_SAMPLE    "1" to include entries flagged "sample": true
+
+Real sends to the list are recorded in data/sent.json (event ids), so a second run the
+same day (e.g. a manual run and a late scheduled run) does not email the list twice.
 """
 import html, json, os, re, smtplib, ssl
 from datetime import date, datetime, timedelta
@@ -29,7 +32,15 @@ DRY = os.environ.get("DRY_RUN", "1") != "0"
 DAYS = int(os.environ.get("DAYS", "7"))
 TODAY = date.fromisoformat(os.environ["TODAY"]) if os.environ.get("TODAY") else datetime.now(TZ).date()
 CFG = json.load(open(os.path.join(ROOT, "data", "email.json")))
+SENT_PATH = os.path.join(ROOT, "data", "sent.json")
+TO_LIST = TO == "tangoannouncements@lists.purdue.edu"  # test sends to other addresses aren't recorded
 h = html.escape
+
+def load_sent():
+    try:
+        return json.load(open(SENT_PATH))
+    except FileNotFoundError:
+        return {}
 
 def load():
     raw = open(os.path.join(ROOT, "data", "events.js")).read()
@@ -37,7 +48,8 @@ def load():
     last = TODAY + timedelta(days=DAYS - 1 if MODE == "digest" else 0)
     keep = [e for e in ev if TODAY <= datetime.fromisoformat(e["start"]).date() <= last
             and (not e.get("sample") or os.environ.get("ALLOW_SAMPLE") == "1")
-            and not (MODE != "digest" and template(e).get("skip"))]
+            and not (MODE != "digest" and template(e).get("skip"))
+            and not (MODE != "digest" and TO_LIST and e["id"] in load_sent())]
     return sorted(keep, key=lambda e: e["start"])
 
 def span(e):
@@ -103,7 +115,7 @@ def main():
         print("Digest mode only sends on Mondays."); return
     events = load()
     if not events:
-        print("No events in the window; nothing to send."); return
+        print("No events in the window (or already sent); nothing to send."); return
     os.makedirs(os.path.join(ROOT, "out"), exist_ok=True)
     user = os.environ.get("GMAIL_USER", "club@example.com")
     msgs = []
@@ -114,6 +126,7 @@ def main():
         m["Message-ID"] = make_msgid()
         m.set_content(plain)
         m.add_alternative(body, subtype="html")
+        m.event_ids = [e["id"] for e in events] if MODE == "digest" else [events[i - 1]["id"]]
         open(os.path.join(ROOT, "out", f"email-{i}.html"), "w").write(body)
         msgs.append(m)
     print(f"Generated {len(msgs)} email(s) in out/.")
@@ -124,6 +137,10 @@ def main():
         s.login(user, pw)
         for m in msgs:
             s.send_message(m); print("Sent:", m["Subject"])
+            if TO_LIST and MODE != "digest":
+                sent = load_sent()
+                sent.update({i: TODAY.isoformat() for i in m.event_ids})
+                json.dump(sent, open(SENT_PATH, "w"), indent=1, sort_keys=True)
 
 if __name__ == "__main__":
     main()

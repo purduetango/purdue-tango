@@ -12,6 +12,7 @@ on:
         default: ""
 permissions:
   contents: write
+concurrency: { group: tango-email, cancel-in-progress: false }  # runs queue, so the sent.json guard sees earlier sends
 jobs:
   send:
     runs-on: ubuntu-latest
@@ -35,5 +36,9 @@ jobs:
           MODE: per_event
           TO_ADDR: ${{ github.event.inputs.to || 'tangoannouncements@lists.purdue.edu' }}
         run: python scripts/send_weekly.py
+      - name: Record sent emails
+        run: |
+          git add data/sent.json 2>/dev/null || true
+          git diff --cached --quiet || (git commit -m "Record sent emails" && git push)
       - uses: actions/upload-artifact@v4
         with: { name: email-previews, path: out/ }
